@@ -352,7 +352,7 @@ def _replace_block(text: str, family: str, old_version: str, block: str) -> str:
 PERMISSION_QUESTIONS = (
     ("libraries", "Add libraries without asking? [y/N] ", "no", True),
     ("live", "Is anything here live for real people or data? [Y/n] ", "yes", True),
-    ("reviewer", "Which other model reviews plans and changes? ", "ask the owner later", False),
+    ("reviewer", "Which other model family reviews security-sensitive changes? ", "ask the owner later", False),
 )
 INTRO = ("Themis checks file/function size, comment style and secrets on every commit.\n"
          "It will write the files below into this repo; nothing is written until you say yes.")
@@ -361,7 +361,7 @@ def permissions_block(answers: Dict[str, str]) -> str:
     return ("\n## Standing permissions\n"
             "- New libraries without asking: %s\n"
             "- Live for real people or data: %s\n"
-            "- Second-model reviewer: %s\n" % (answers["libraries"], answers["live"], answers["reviewer"]))
+            "- Different-family reviewer (security, credentials, personal data): %s\n" % (answers["libraries"], answers["live"], answers["reviewer"]))
 
 class Cancelled(Exception):
     """Raised on Ctrl-D/EOF at a question; caught once, at the top of install."""

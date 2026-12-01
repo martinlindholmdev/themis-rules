@@ -23,8 +23,9 @@ lines and uses the standard library only: no network, no dependencies.
 repository. They keep to the same limits: no file over 800 lines, no
 function over 100.
 
-Prefer small, focused changes reviewed by a different model. Rule 10 in
-`RULES.md` says what counts as small.
+Prefer small, focused changes, each batch reviewed by a session that did
+not build it. Rule 10 in `RULES.md` says what counts as small; rule 13
+says when the reviewer must be a different model family.
 
 Security-relevant changes (the secret patterns, what `install.py` writes or
 executes, the machine-level pointer text) need the care described in

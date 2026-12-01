@@ -81,16 +81,14 @@ slow or stuck job visible without extra tooling.
 
 ## Work
 
-**10. A plan for anything larger than one sentence, reviewed by another model.**
+**10. A plan for anything larger than one sentence, independently reviewed.**
 Vendors recommend scoping tasks and planning when needed; the one-sentence
 threshold matches Claude Code advice
 ([Claude Code best practices](https://code.claude.com/docs/en/best-practices),
 [Codex best practices](https://learn.chatgpt.com/guides/best-practices)).
 A model tends to prefer its own output ([arXiv 2404.13076](https://arxiv.org/abs/2404.13076)),
-which motivates a cross-check. The 20-line plan limit and the different-model
-requirement are Themis's own choice. Errors are correlated across models too
-([Kim et al., ICML 2025](https://proceedings.mlr.press/v267/kim25e.html)),
-so a second model is a cross-check, not a guarantee.
+which motivates a cross-check by a session that did not write it. The 20-line
+plan limit and the independent-review requirement are Themis's own choice.
 
 **11. Change only what the task names; ask before a dependency.** Claude Code
 recommends checking that nothing outside the task scope changed
@@ -113,7 +111,13 @@ success, not just an agent's claim
 [Cognition: testing](https://cognition.com/blog/testing-development),
 [Codex best practices](https://learn.chatgpt.com/guides/best-practices)).
 When `themis.json` sets a test command, the acceptance gate checks that the
-tests ran and passed.
+tests ran and passed. The review is one per batch of work, by a session that
+did not build it; a different model family is asked for only where a miss costs
+most (security, credentials, personal data) or when the owner asks. Errors are
+correlated across models too
+([Kim et al., ICML 2025](https://proceedings.mlr.press/v267/kim25e.html)),
+so a second model is a cross-check, not a guarantee. Who reviews, and when a
+different family is required, is Themis's own choice.
 
 **14. No secrets; stage by name; never skip the hook.** A committed secret
 stays in history. A local hook can be skipped
