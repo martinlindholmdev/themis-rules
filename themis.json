@@ -20,5 +20,17 @@
   "runner": "unittest",
   "min_tests": 226,
   "max_skipped": 0
+ },
+ "docs": {
+  "caps": {
+   "AGENTS.md": 110,
+   "README.md": 110,
+   "RULES.md": 80
+  },
+  "total": 300,
+  "check_links": true,
+  "link_globs": [
+   "*.md"
+  ]
  }
 }
