@@ -18,7 +18,7 @@
    "tests"
   ],
   "runner": "unittest",
-  "min_tests": 226,
+  "min_tests": 228,
   "max_skipped": 0
  },
  "docs": {
