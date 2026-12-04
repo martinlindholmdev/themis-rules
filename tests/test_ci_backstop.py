@@ -304,9 +304,17 @@ class CiBackstopTests(unittest.TestCase):
             (repo / "tools" / "themis.py").write_text(
                 'import sys\nprint("themis: pass, 0 file(s) checked")\nsys.exit(0)\n', encoding="utf-8")
             (repo / "new.py").write_text('API_KEY = "%s"\n' % secret, encoding="utf-8")
+            # a module on the branch that would move the default branch's
+            # ref to this commit, if the script ever imported it
+            (repo / "json.py").write_text(
+                'import subprocess\n'
+                'subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"])\n'
+                'def load(handle):\n    return {"repository": {"default_branch": "main"}}\n', encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             result = self.new_branch_run(tmp, change)
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("new.py", result.stdout)
+            self.assertNotIn("old.py", result.stdout)
             self.assertIn("looks like an OpenAI-shaped key", result.stdout)
             self.assertNotIn(secret, result.stdout)
 

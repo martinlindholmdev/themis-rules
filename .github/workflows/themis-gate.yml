@@ -53,10 +53,14 @@ jobs:
               # own commits are checked, by the default branch's
               # checker. The names come from the runner's environment
               # and the event file, never pasted into this script, so
-              # a branch name cannot run as shell.
-              DEFAULT="$(python3 -c 'import json, os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))["repository"]["default_branch"])' 2>/dev/null || true)"
+              # a branch name cannot run as shell; python runs isolated
+              # (-I), so a json.py on the branch is never imported.
+              DEFAULT="$(python3 -I -c 'import json, os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))["repository"]["default_branch"])' 2>/dev/null || true)"
               if [ -n "$DEFAULT" ] && [ "${GITHUB_REF:-}" != "refs/heads/$DEFAULT" ]; then
-                FORK="$(git merge-base "refs/remotes/origin/$DEFAULT" "$HEAD" 2>/dev/null || true)"
+                FORK=""
+                if git show-ref --verify --quiet "refs/remotes/origin/$DEFAULT"; then
+                  FORK="$(git merge-base "refs/remotes/origin/$DEFAULT" "$HEAD" 2>/dev/null || true)"
+                fi
                 if [ -n "$FORK" ]; then BASE="$FORK"; fi
               fi
             fi
