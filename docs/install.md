@@ -4,8 +4,8 @@ Run inside the target repository:
 
 ```
 THEMIS_SRC=$(mktemp -d)
-git clone --depth 1 --branch v3.6.2 https://github.com/martinlindholmdev/themis-rules "$THEMIS_SRC"
-git -C "$THEMIS_SRC" describe --tags --exact-match  # must print v3.6.2
+git clone --depth 1 --branch v3.6.3 https://github.com/martinlindholmdev/themis-rules "$THEMIS_SRC"
+git -C "$THEMIS_SRC" describe --tags --exact-match  # must print v3.6.3
 python3 "$THEMIS_SRC/install.py" install
 ```
 
@@ -88,7 +88,7 @@ passes `--workflows` (or `--test-command`, for the gate workflow), and no
 runs nowhere locally it says so. A hook under `tools/hooks` or a gate workflow the
 owner edited is left as it is, with the line it must run printed. Without a
 terminal to confirm on, an upgrade writes nothing unless `--yes` is given. A
-repository already on v3.6.2 prints "nothing to change" and writes nothing.
+repository already on v3.6.3 prints "nothing to change" and writes nothing.
 
 ### Upgrading from v3.4
 
@@ -123,6 +123,13 @@ repository keeps them as they are until the owner refreshes them by hand:
   and move the `ZERO=` line and `HEAD="${{ github.sha }}"` above the first
   `if`, as in this release's template, which a re-run of `install` prints as
   a difference.
+
+- A `themis-gate.yml` from before v3.6.3 judges a branch pushed for the first
+  time against the empty tree, so the gate may ask such a branch for more than
+  its own commits changed. To get this release's behaviour, replace the block
+  that starts `if [ -z "$BASE" ] || [ "$BASE" = "$ZERO" ]; then` and ends at
+  its `fi` with the same block from this release's template, which a re-run
+  of `install` prints as a difference.
 
 ## Consent
 

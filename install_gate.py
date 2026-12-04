@@ -13,7 +13,8 @@ existing "test" section); the command is stored as an argv list and a shell
 operator in it is refused, so nothing the owner types is ever run through a
 shell; both workflows resolve the checker from the base commit and share one
 resolving script, which takes a merge queue entry's base and head from the
-merge_group event and fails when the base is missing.
+merge_group event and fails when the base is missing, and judges a
+branch or tag pushed for the first time from where it left the default branch.
 Never change without a decision: the file names in TOOL_NAMES, the workflow
 names and job names (an owner's required status check names a job), and the
 rule that themis-gate.yml is written once and never overwritten.
@@ -66,14 +67,29 @@ _RESOLVE_BASE = """          ZERO="0000000000000000000000000000000000000000"
             BASE="${{ github.event.before }}"
           fi
           if [ -z "$BASE" ] || [ "$BASE" = "$ZERO" ]; then
-            # a brand-new branch has nothing to diff against (push) or
-            # this PR itself installs Themis (no base copy yet) — git's
-            # well-known empty-tree hash stands in as BASE, so the range
-            # below still scans every line of the tree for secrets
-            # (nothing "added" is skipped just because there is no
-            # earlier commit) instead of only running a bare whole-tree
-            # size/comment check.
+            # no earlier commit to diff against. git's well-known
+            # empty-tree hash stands in as BASE, so the range below
+            # scans every line of the tree for secrets: right for the
+            # default branch's own first push and for a ref that shares
+            # no history with it.
             BASE="$EMPTY_TREE"
+            if [ "${{ github.event_name }}" = "push" ]; then
+              # any other branch or tag pushed for the first time is
+              # judged from where it left the default branch: only its
+              # own commits are checked, by the default branch's
+              # checker. The names come from the runner's environment
+              # and the event file, never pasted into this script, so
+              # a branch name cannot run as shell; python runs isolated
+              # (-I), so a json.py on the branch is never imported.
+              DEFAULT="$(python3 -I -c 'import json, os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))["repository"]["default_branch"])' 2>/dev/null || true)"
+              if [ -n "$DEFAULT" ] && [ "${GITHUB_REF:-}" != "refs/heads/$DEFAULT" ]; then
+                FORK=""
+                if git show-ref --verify --quiet "refs/remotes/origin/$DEFAULT"; then
+                  FORK="$(git merge-base "refs/remotes/origin/$DEFAULT" "$HEAD" 2>/dev/null || true)"
+                fi
+                if [ -n "$FORK" ]; then BASE="$FORK"; fi
+              fi
+            fi
           fi
           # run the BASE commit's own copy of the checker, never the one
           # on this branch — otherwise a change that neuters

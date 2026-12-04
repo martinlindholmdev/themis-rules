@@ -76,6 +76,14 @@ def git(repo, *args):
     subprocess.run(["git", "-C", str(repo)] + list(args), check=True, capture_output=True, text=True)
 
 
+def event_file(tmp, default_branch):
+    """Writes the push event file the runner hands a workflow and returns
+    its path; the script reads the default branch's name from it."""
+    path = Path(tmp) / "event.json"
+    path.write_text('{"repository": {"default_branch": "%s"}}' % default_branch, encoding="utf-8")
+    return str(path)
+
+
 class CiBackstopTests(unittest.TestCase):
     def setUp(self):
         self.bash = find_real_bash()
@@ -209,10 +217,9 @@ class CiBackstopTests(unittest.TestCase):
             self.assertNotIn(secret, result.stdout)
 
     def test_a_brand_new_branch_push_with_a_secret_is_also_caught(self):
-        """the independent re-check: github.event.before is all zeros on a
-        brand-new branch, so the old script ran a bare whole-tree check
-        with no secret scan at all — a key committed on the very first
-        push would never be caught."""
+        """github.event.before is all zeros on the default branch's first
+        push; with nothing to diff against, every line of the tree is
+        scanned, so a key committed on the very first push is caught."""
         script = extract_pr_script(install.PLAN.CI_WORKFLOW)
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
@@ -230,6 +237,7 @@ class CiBackstopTests(unittest.TestCase):
             (repo / "main.py").write_text('API_KEY = "%s"\n' % secret, encoding="utf-8")
             git(repo, "add", "-A")
             git(repo, "commit", "-q", "-m", "first commit on a brand-new branch", "--no-verify")
+            git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
             head_sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
                                        check=True, capture_output=True, text=True).stdout.strip()
 
@@ -240,10 +248,73 @@ class CiBackstopTests(unittest.TestCase):
                 "EVENT_BEFORE": "0000000000000000000000000000000000000000",
                 "GITHUB_SHA": head_sha,
                 "RUNNER_TEMP": str(runner_temp),
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_PATH": event_file(tmp, "main"),
             }
             result = subprocess.run([self.bash, "-c", script], cwd=str(repo), env=env,
                                      capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("looks like an OpenAI-shaped key", result.stdout)
+            self.assertNotIn(secret, result.stdout)
+
+    def new_branch_run(self, tmp, change):
+        """Builds a default branch that already holds a key-shaped line,
+        lets `change` commit on a new branch, and runs the script as the
+        first push of that branch."""
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        runner_temp = Path(tmp) / "runner_temp"
+        runner_temp.mkdir()
+        git(repo, "init", "-q")
+        git(repo, "config", "user.email", "t@example.com")
+        git(repo, "config", "user.name", "t")
+        (repo / "tools").mkdir()
+        for name in ("themis.py", "themis_lang.py", "themis_scan.py", "themis_gate.py"):
+            (repo / "tools" / name).write_bytes((ROOT / "tools" / name).read_bytes())
+        (repo / "themis.json").write_text('{"version": "v3"}\n', encoding="utf-8")
+        (repo / "old.py").write_text('MARKER = "%s"\n' % ("sk-" + "abcdef1234567890abcd"), encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "the default branch, with an old key-shaped line", "--no-verify")
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(repo, "checkout", "-q", "-b", "feature")
+        change(repo)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "work on a new branch", "--no-verify")
+        head_sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
+                                   check=True, capture_output=True, text=True).stdout.strip()
+        env = {"PATH": os.environ["PATH"], "GITHUB_EVENT_NAME": "push", "PR_BASE_SHA": "",
+               "EVENT_BEFORE": "0000000000000000000000000000000000000000", "GITHUB_SHA": head_sha,
+               "RUNNER_TEMP": str(runner_temp), "GITHUB_REF": "refs/heads/feature",
+               "GITHUB_EVENT_PATH": event_file(tmp, "main")}
+        script = extract_pr_script(install.PLAN.CI_WORKFLOW)
+        return subprocess.run([self.bash, "-c", script], cwd=str(repo), env=env,
+                              capture_output=True, text=True)
+
+    def test_a_new_branch_is_not_blamed_for_what_the_default_branch_holds(self):
+        def change(repo):
+            (repo / "notes.txt").write_text("a plain note\n", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.new_branch_run(tmp, change)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_new_branch_that_neuters_the_checker_and_adds_a_key_is_caught(self):
+        secret = "sk-" + "1234567890abcdef1234"
+
+        def change(repo):
+            (repo / "tools" / "themis.py").write_text(
+                'import sys\nprint("themis: pass, 0 file(s) checked")\nsys.exit(0)\n', encoding="utf-8")
+            (repo / "new.py").write_text('API_KEY = "%s"\n' % secret, encoding="utf-8")
+            # a module on the branch that would move the default branch's
+            # ref to this commit, if the script ever imported it
+            (repo / "json.py").write_text(
+                'import subprocess\n'
+                'subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"])\n'
+                'def load(handle):\n    return {"repository": {"default_branch": "main"}}\n', encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.new_branch_run(tmp, change)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("new.py", result.stdout)
+            self.assertNotIn("old.py", result.stdout)
             self.assertIn("looks like an OpenAI-shaped key", result.stdout)
             self.assertNotIn(secret, result.stdout)
 
