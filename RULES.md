@@ -1,4 +1,4 @@
-<!-- themis v3.6.2 begin -->
+<!-- themis v3.6.3 begin -->
 # Agent rules
 
 Agents write this code; the owner reads results, not code. [check] marks
@@ -63,4 +63,4 @@ Work
     never saw this conversation.
 
 Start with `python3 tools/themis.py status`: it lists what is on.
-<!-- themis v3.6.2 end -->
+<!-- themis v3.6.3 end -->

@@ -130,7 +130,7 @@ base is never checked, so no baseline entry is needed or possible.
 
 The config is the base's own `themis.json`, so editing it in the same change
 has no effect. When there is no base commit, or the base has no
-`themis.json` (the installing commit, a new branch whose CI base is git's
+`themis.json` (the installing commit, a first push whose CI base is git's
 empty tree), the check is skipped with one note. A generated-code marker on
 a new file is not honoured here either. `status`, `rebaseline` and `install`
 never run the check.
